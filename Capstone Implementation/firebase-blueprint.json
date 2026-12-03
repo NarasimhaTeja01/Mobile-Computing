@@ -1,0 +1,366 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated EventMate organizer profile and notification preferences.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth user ID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Full display name of the organizer.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Primary contact email address.",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "description": "Contact phone number for event coordination.",
+          "minLength": 0,
+          "maxLength": 32
+        },
+        "organization": {
+          "type": "string",
+          "description": "Team, club, or organization name.",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "pushEnabled": {
+          "type": "boolean",
+          "description": "Whether browser push notifications are enabled."
+        },
+        "reminderLeadMinutes": {
+          "type": "integer",
+          "description": "Default reminder lead time in minutes before event start."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest profile update."
+        }
+      },
+      "required": [
+        "uid",
+        "name",
+        "email",
+        "phone",
+        "organization",
+        "pushEnabled",
+        "reminderLeadMinutes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Event": {
+      "title": "Event",
+      "description": "An organized event with schedule, venue, capacity, and lifecycle status.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the organizer who created and owns this event.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Event name or title.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "date": {
+          "type": "string",
+          "description": "Event calendar date in YYYY-MM-DD format.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "time": {
+          "type": "string",
+          "description": "Event start time in 24h HH:MM format.",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^\\d{2}:\\d{2}$"
+        },
+        "venue": {
+          "type": "string",
+          "description": "Physical venue, room, or meeting link.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "description": {
+          "type": "string",
+          "description": "Event overview and agenda details.",
+          "minLength": 0,
+          "maxLength": 1500
+        },
+        "category": {
+          "type": "string",
+          "enum": ["conference", "workshop", "gathering"],
+          "description": "Event category determining visual header theme.",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "capacity": {
+          "type": "integer",
+          "description": "Maximum participant capacity."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["upcoming", "ongoing", "completed", "cancelled"],
+          "description": "Current lifecycle status of the event.",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when event was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest event update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "date",
+        "time",
+        "venue",
+        "description",
+        "category",
+        "capacity",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Participant": {
+      "title": "Participant",
+      "description": "A participant registered for a specific event with status tracking.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the event organizer who manages this registration.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "eventId": {
+          "type": "string",
+          "description": "ID of the parent event document.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "eventTitle": {
+          "type": "string",
+          "description": "Cached title of the associated event for quick scanning.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "name": {
+          "type": "string",
+          "description": "Participant full name.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Participant email address.",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "phone": {
+          "type": "string",
+          "description": "Optional participant phone number.",
+          "minLength": 0,
+          "maxLength": 32
+        },
+        "status": {
+          "type": "string",
+          "enum": ["confirmed", "pending", "checked-in", "cancelled"],
+          "description": "Registration status of the participant.",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional dietary, seating, or check-in notes.",
+          "minLength": 0,
+          "maxLength": 400
+        },
+        "registeredAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of registration."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last status or profile update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "eventId",
+        "eventTitle",
+        "name",
+        "email",
+        "phone",
+        "status",
+        "notes",
+        "registeredAt",
+        "updatedAt"
+      ]
+    },
+    "EventNotification": {
+      "title": "EventNotification",
+      "description": "Scheduled reminder, update, or cancellation alert linked to an event.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID of the organizer who created this alert.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "eventId": {
+          "type": "string",
+          "description": "ID of the target event document.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "eventTitle": {
+          "type": "string",
+          "description": "Title of the target event.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "eventDate": {
+          "type": "string",
+          "description": "Target event date in YYYY-MM-DD format.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "eventTime": {
+          "type": "string",
+          "description": "Target event time in HH:MM format.",
+          "minLength": 5,
+          "maxLength": 5,
+          "pattern": "^\\d{2}:\\d{2}$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["reminder", "update", "cancellation", "announcement"],
+          "description": "Notification category.",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "message": {
+          "type": "string",
+          "description": "Notification or update/cancellation message sent to participants.",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "recipientCount": {
+          "type": "integer",
+          "description": "Number of active participants targeted by this notification."
+        },
+        "scheduledFor": {
+          "type": "string",
+          "description": "Scheduled delivery timestamp in YYYY-MM-DDTHH:MM format.",
+          "minLength": 16,
+          "maxLength": 32
+        },
+        "deliveryStatus": {
+          "type": "string",
+          "enum": ["scheduled", "sent"],
+          "description": "Current delivery state.",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "isRead": {
+          "type": "boolean",
+          "description": "Whether the organizer has acknowledged the notification alert."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when alert was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when alert was last updated or dispatched."
+        }
+      },
+      "required": [
+        "ownerId",
+        "eventId",
+        "eventTitle",
+        "eventDate",
+        "eventTime",
+        "type",
+        "message",
+        "recipientCount",
+        "scheduledFor",
+        "deliveryStatus",
+        "isRead",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Private organizer profile documents containing PII (email, phone) strictly readable and writable only by the authenticated owner."
+    },
+    "/events/{eventId}": {
+      "schema": {
+        "$ref": "#/entities/Event"
+      },
+      "description": "Top-level events owned by an organizer."
+    },
+    "/participants/{participantId}": {
+      "schema": {
+        "$ref": "#/entities/Participant"
+      },
+      "description": "Participant registrations linked via eventId to an organizer-owned event."
+    },
+    "/notifications/{notificationId}": {
+      "schema": {
+        "$ref": "#/entities/EventNotification"
+      },
+      "description": "Event reminders, updates, and cancellation notifications linked via eventId to an organizer-owned event."
+    }
+  }
+}

@@ -1,0 +1,263 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ------------------------------------------------------------------
+    // Shared Security Primitives
+    // ------------------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isVerifiedUser() && request.auth.uid == uid;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateString(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isValidTimeString(val) {
+      return val is string && val.size() == 5 && val.matches('^\\d{2}:\\d{2}$');
+    }
+
+    // ------------------------------------------------------------------
+    // Validation Blueprints
+    // ------------------------------------------------------------------
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+        'uid', 'name', 'email', 'phone', 'organization',
+        'pushEnabled', 'reminderLeadMinutes', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'name', 'email', 'phone', 'organization',
+        'pushEnabled', 'reminderLeadMinutes', 'createdAt', 'updatedAt'
+      ])
+      && data.uid is string && data.uid == userId && data.uid == request.auth.uid
+      && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+      && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+      && data.phone is string && data.phone.size() <= 32
+      && data.organization is string && data.organization.size() <= 100
+      && data.pushEnabled is bool
+      && data.reminderLeadMinutes is int && data.reminderLeadMinutes in [15, 30, 60, 1440]
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidEvent(data) {
+      return data.keys().hasAll([
+        'ownerId', 'title', 'date', 'time', 'venue', 'description',
+        'category', 'capacity', 'status', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'title', 'date', 'time', 'venue', 'description',
+        'category', 'capacity', 'registrationFee', 'status', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+      && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+      && isValidDateString(data.date)
+      && isValidTimeString(data.time)
+      && data.venue is string && data.venue.size() >= 1 && data.venue.size() <= 160
+      && data.description is string && data.description.size() <= 1500
+      && data.category is string && data.category in ['conference', 'workshop', 'gathering']
+      && data.capacity is int && data.capacity >= 1 && data.capacity <= 100000
+      && (!('registrationFee' in data) || (data.registrationFee is int && data.registrationFee >= 0 && data.registrationFee <= 100000))
+      && data.status is string && data.status in ['upcoming', 'ongoing', 'completed', 'cancelled']
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidParticipant(data) {
+      return data.keys().hasAll([
+        'ownerId', 'eventId', 'eventTitle', 'name', 'email',
+        'phone', 'status', 'notes', 'registeredAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'eventId', 'eventTitle', 'name', 'email',
+        'phone', 'status', 'notes',
+        'registrationFee', 'paymentStatus', 'paymentMethod', 'paymentTransactionId', 'paidAt',
+        'registeredAt', 'updatedAt'
+      ])
+      && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+      && isValidId(data.eventId)
+      && data.eventTitle is string && data.eventTitle.size() >= 1 && data.eventTitle.size() <= 120
+      && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+      && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+      && data.phone is string && data.phone.size() <= 32
+      && data.status is string && data.status in ['confirmed', 'pending', 'checked-in', 'cancelled']
+      && data.notes is string && data.notes.size() <= 400
+      && (!('registrationFee' in data) || (data.registrationFee is int && data.registrationFee >= 0 && data.registrationFee <= 100000))
+      && (!('paymentStatus' in data) || (data.paymentStatus is string && data.paymentStatus in ['pending', 'paid', 'waived']))
+      && (!('paymentMethod' in data) || (data.paymentMethod is string && data.paymentMethod in ['upi', 'card', 'netbanking', 'cash', '']))
+      && (!('paymentTransactionId' in data) || (data.paymentTransactionId is string && data.paymentTransactionId.size() <= 64))
+      && (!('paidAt' in data) || (data.paidAt is string && data.paidAt.size() <= 40))
+      && data.registeredAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll([
+        'ownerId', 'eventId', 'eventTitle', 'eventDate', 'eventTime',
+        'type', 'message', 'recipientCount', 'scheduledFor',
+        'deliveryStatus', 'isRead', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerId', 'eventId', 'eventTitle', 'eventDate', 'eventTime',
+        'type', 'message', 'recipientCount', 'recipientEmail', 'scheduledFor',
+        'deliveryStatus', 'isRead', 'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+      && isValidId(data.eventId)
+      && data.eventTitle is string && data.eventTitle.size() >= 1 && data.eventTitle.size() <= 120
+      && isValidDateString(data.eventDate)
+      && isValidTimeString(data.eventTime)
+      && data.type is string && data.type in ['reminder', 'update', 'cancellation', 'announcement']
+      && data.message is string && data.message.size() >= 1 && data.message.size() <= 500
+      && data.recipientCount is int && data.recipientCount >= 0 && data.recipientCount <= 100000
+      && (!('recipientEmail' in data) || (data.recipientEmail is string && data.recipientEmail.size() <= 160))
+      && data.scheduledFor is string && data.scheduledFor.size() >= 16 && data.scheduledFor.size() <= 32
+      && data.deliveryStatus is string && data.deliveryStatus in ['scheduled', 'sent']
+      && data.isRead is bool
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // ------------------------------------------------------------------
+    // Collection Rules
+    // ------------------------------------------------------------------
+
+    // 1. User Profiles (Strict PII Isolation: owner-only get/create/update, no list)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'email', 'phone', 'organization',
+          'pushEnabled', 'reminderLeadMinutes', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // 2. Events
+    match /events/{eventId} {
+      allow get: if isValidId(eventId) && isOwner(existing().ownerId);
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(eventId)
+        && isVerifiedUser()
+        && isValidEvent(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(eventId)
+        && isOwner(existing().ownerId)
+        && isValidEvent(incoming())
+        && existing().status in ['upcoming', 'ongoing']
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'date', 'time', 'venue', 'description',
+            'category', 'capacity', 'registrationFee', 'status', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        );
+      allow delete: if isValidId(eventId) && isOwner(existing().ownerId);
+    }
+
+    // 3. Participants (Relationally verified against parent Event)
+    match /participants/{participantId} {
+      allow get: if isValidId(participantId) && isOwner(existing().ownerId);
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(participantId)
+        && isVerifiedUser()
+        && isValidParticipant(incoming())
+        && incoming().registeredAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/events/$(incoming().eventId))
+        && get(/databases/$(database)/documents/events/$(incoming().eventId)).data.ownerId == request.auth.uid;
+      allow update: if isValidId(participantId)
+        && isOwner(existing().ownerId)
+        && isValidParticipant(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().eventId == existing().eventId
+        && incoming().registeredAt == existing().registeredAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'registrationFee', 'paymentStatus', 'paymentMethod', 'paymentTransactionId', 'paidAt', 'status', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'email', 'phone', 'notes', 'eventTitle', 'status',
+            'registrationFee', 'paymentStatus', 'paymentMethod', 'paymentTransactionId', 'paidAt', 'updatedAt'
+          ])
+        );
+      allow delete: if isValidId(participantId) && isOwner(existing().ownerId);
+    }
+
+    // 4. Notifications & Reminders (Relationally verified against parent Event)
+    match /notifications/{notificationId} {
+      allow get: if isValidId(notificationId) && isOwner(existing().ownerId);
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(notificationId)
+        && isVerifiedUser()
+        && isValidNotification(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/events/$(incoming().eventId))
+        && get(/databases/$(database)/documents/events/$(incoming().eventId)).data.ownerId == request.auth.uid;
+      allow update: if isValidId(notificationId)
+        && isOwner(existing().ownerId)
+        && isValidNotification(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().eventId == existing().eventId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Dispatch a scheduled reminder to sent
+          (
+            existing().deliveryStatus == 'scheduled'
+            && incoming().deliveryStatus == 'sent'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['deliveryStatus', 'isRead', 'updatedAt'])
+          ) ||
+          // Action: Mark read/unread
+          (
+            incoming().deliveryStatus == existing().deliveryStatus
+            && incoming().diff(existing()).affectedKeys().hasOnly(['isRead', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(notificationId) && isOwner(existing().ownerId);
+    }
+  }
+}
